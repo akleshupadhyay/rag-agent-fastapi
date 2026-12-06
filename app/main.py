@@ -1,9 +1,12 @@
 # app/main.py
-"""Entry point of the API. Run with: uvicorn app.main:app --reload"""
-from fastapi import FastAPI
+import shutil
+from pathlib import Path
+
+from fastapi import FastAPI, File, HTTPException, UploadFile
 
 from app.config import settings
-from app.schemas import HealthResponse
+from app.rag.loader import load_document
+from app.schemas import HealthResponse, UploadResponse
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -11,6 +14,9 @@ app = FastAPI(
     description="A RAG AI agent: upload documents and ask questions about them.",
 )
 
+# Make sure the upload folder exists when the app starts
+DATA_DIR = Path(settings.DATA_DIR)
+DATA_DIR.mkdir(exist_ok=True)
 
 @app.get("/")
 def root():
@@ -26,4 +32,42 @@ def health_check():
         app_name=settings.APP_NAME,
         version=settings.APP_VERSION,
         groq_key_loaded=settings.GROQ_API_KEY is not None,
+    )
+
+@app.get("/about")
+def root():
+    """Welcome message."""
+    return {"project": "DocuMind", "author": "Aklesh upadhyay"}
+
+
+@app.post("/upload", response_model=UploadResponse)
+def upload_document(file: UploadFile = File(...)):
+    """Upload a PDF/TXT file, save it, and extract its text."""
+    # 1. Validate the file type
+    suffix = Path(file.filename).suffix.lower()
+    if suffix not in settings.ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file type '{suffix}'. Allowed: {settings.ALLOWED_EXTENSIONS}",
+        )
+
+    # 2. Save the file safely into the data/ folder
+    save_path = DATA_DIR / Path(file.filename).name
+    with save_path.open("wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+
+    # 3. Extract the text
+    pages = load_document(save_path)
+    if not pages:
+        raise HTTPException(
+            status_code=422,
+            detail="No text found in this file. It may be a scanned/image-only PDF.",
+        )
+
+    # 4. Return a summary
+    return UploadResponse(
+        filename=save_path.name,
+        pages=len(pages),
+        characters=sum(len(p["text"]) for p in pages),
+        preview=pages[0]["text"][:300],
     )

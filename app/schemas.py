@@ -8,3 +8,10 @@ class HealthResponse(BaseModel):
     app_name: str
     version: str
     groq_key_loaded: bool  # True/False only — we NEVER return the key itself
+
+
+class UploadResponse(BaseModel):
+    filename: str
+    pages: int          # pages that contained text
+    characters: int     # total characters extracted
+    preview: str        # first 300 characters, so we can eyeball the result

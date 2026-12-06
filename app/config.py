@@ -12,7 +12,8 @@ class Settings:
     APP_NAME: str = "DocuMind RAG Agent"
     APP_VERSION: str = "0.1.0"
     GROQ_API_KEY: str | None = os.getenv("GROQ_API_KEY")
-
+    DATA_DIR: str = "data"                       # where uploaded files are saved
+    ALLOWED_EXTENSIONS: tuple[str, ...] = (".pdf", ".txt")
 
 # Create ONE settings object that the whole app imports
 settings = Settings()
