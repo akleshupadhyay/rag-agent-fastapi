@@ -1,0 +1,18 @@
+# app/config.py
+"""Central place for app settings. Reads secrets from the .env file."""
+import os
+
+from dotenv import load_dotenv
+
+# Read the .env file and load its values into environment variables
+load_dotenv()
+
+
+class Settings:
+    APP_NAME: str = "DocuMind RAG Agent"
+    APP_VERSION: str = "0.1.0"
+    GROQ_API_KEY: str | None = os.getenv("GROQ_API_KEY")
+
+
+# Create ONE settings object that the whole app imports
+settings = Settings()
