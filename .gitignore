@@ -1,0 +1,13 @@
+# ---- Project-specific ----
+# Uploaded user documents (can be private / large)
+data/
+
+# Local vector database files (generated, can be rebuilt)
+chroma_db/
+
+# Editor settings
+.vscode/
+
+/venv
+
+.env
