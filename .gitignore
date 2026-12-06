@@ -8,6 +8,11 @@ chroma_db/
 # Editor settings
 .vscode/
 
-/venv
+# ---- Python generated files ----
+__pycache__/
+*.py[cod]
 
+# ---- Virtual environment & secrets (safety net) ----
+venv/
 .env
+
