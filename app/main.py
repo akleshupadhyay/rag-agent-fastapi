@@ -7,6 +7,7 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from app.config import settings
 from app.rag.loader import load_document
 from app.schemas import HealthResponse, UploadResponse
+from app.rag.chunker import chunk_documents
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -63,11 +64,13 @@ def upload_document(file: UploadFile = File(...)):
             status_code=422,
             detail="No text found in this file. It may be a scanned/image-only PDF.",
         )
-
-    # 4. Return a summary
+    # 4. Split into chunks
+    chunks = chunk_documents(pages, settings.CHUNK_SIZE, settings.CHUNK_OVERLAP)
+    # 5. Return a summary
     return UploadResponse(
         filename=save_path.name,
         pages=len(pages),
         characters=sum(len(p["text"]) for p in pages),
+        chunks=len(chunks),
         preview=pages[0]["text"][:300],
     )

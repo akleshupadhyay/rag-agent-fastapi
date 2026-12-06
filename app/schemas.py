@@ -15,3 +15,4 @@ class UploadResponse(BaseModel):
     pages: int          # pages that contained text
     characters: int     # total characters extracted
     preview: str        # first 300 characters, so we can eyeball the result
+    chunks: int         # number of chunks created

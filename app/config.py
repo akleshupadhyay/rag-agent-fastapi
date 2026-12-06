@@ -14,6 +14,8 @@ class Settings:
     GROQ_API_KEY: str | None = os.getenv("GROQ_API_KEY")
     DATA_DIR: str = "data"                       # where uploaded files are saved
     ALLOWED_EXTENSIONS: tuple[str, ...] = (".pdf", ".txt")
+    CHUNK_SIZE: int = 500       # max characters per chunk
+    CHUNK_OVERLAP: int = 100    # characters repeated between neighbouring chunks
 
 # Create ONE settings object that the whole app imports
 settings = Settings()
