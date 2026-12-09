@@ -16,6 +16,6 @@ class Settings:
     ALLOWED_EXTENSIONS: tuple[str, ...] = (".pdf", ".txt")
     CHUNK_SIZE: int = 500       # max characters per chunk
     CHUNK_OVERLAP: int = 100    # characters repeated between neighbouring chunks
-
+    EMBEDDING_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
 # Create ONE settings object that the whole app imports
 settings = Settings()
