@@ -16,3 +16,7 @@ class UploadResponse(BaseModel):
     characters: int     # total characters extracted
     preview: str        # first 300 characters, so we can eyeball the result
     chunks: int         # number of chunks created
+
+class StatsResponse(BaseModel):
+    total_chunks: int
+    sources: list[str]

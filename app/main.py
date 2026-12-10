@@ -6,8 +6,13 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 
 from app.config import settings
 from app.rag.loader import load_document
-from app.schemas import HealthResponse, UploadResponse
+#from app.schemas import HealthResponse, UploadResponse
 from app.rag.chunker import chunk_documents
+
+from app.rag.embedder import embed_texts
+from app.rag.vector_store import add_chunks, delete_source, get_stats
+from app.schemas import HealthResponse, StatsResponse, UploadResponse
+
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -66,6 +71,10 @@ def upload_document(file: UploadFile = File(...)):
         )
     # 4. Split into chunks
     chunks = chunk_documents(pages, settings.CHUNK_SIZE, settings.CHUNK_OVERLAP)
+    # 5. Embed all chunks, then store them (replacing any old version of this file)
+    embeddings = embed_texts([c["text"] for c in chunks])
+    delete_source(save_path.name)
+    add_chunks(chunks, embeddings)
     # 5. Return a summary
     return UploadResponse(
         filename=save_path.name,
@@ -74,3 +83,21 @@ def upload_document(file: UploadFile = File(...)):
         chunks=len(chunks),
         preview=pages[0]["text"][:300],
     )
+
+
+@app.get("/stats", response_model=StatsResponse)
+def stats():
+    """Show what's inside the vector database."""
+    return StatsResponse(**get_stats())
+
+
+@app.delete("/documents/{filename}")
+def delete_document(filename: str):
+    """Remove all chunks of one file from the vector database."""
+    before = get_stats()["total_chunks"]
+    delete_source(filename)
+    removed = before - get_stats()["total_chunks"]
+
+    if removed == 0:
+        raise HTTPException(status_code=404, detail=f"No document named '{filename}' found")
+    return {"deleted": filename, "chunks_removed": removed}

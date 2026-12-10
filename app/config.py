@@ -17,5 +17,7 @@ class Settings:
     CHUNK_SIZE: int = 500       # max characters per chunk
     CHUNK_OVERLAP: int = 100    # characters repeated between neighbouring chunks
     EMBEDDING_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
+    CHROMA_DIR: str = "chroma_db"           # folder where the vector DB is saved
+    COLLECTION_NAME: str = "documents"      # like a "table" name inside Chroma
 # Create ONE settings object that the whole app imports
 settings = Settings()
