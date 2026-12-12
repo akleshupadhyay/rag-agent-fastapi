@@ -36,4 +36,30 @@ def get_stats() -> dict:
     metadatas = collection.get(include=["metadatas"])["metadatas"]
     sources = sorted({m["source"] for m in metadatas})
     return {"total_chunks": collection.count(), "sources": sources}
-    
+
+def search(query_embedding: list[float], top_k: int) -> list[dict]:
+    """Find the chunks closest in meaning to the query vector."""
+    collection = get_collection()
+    if collection.count() == 0:
+        return []  # empty database — nothing to search
+
+    results = collection.query(
+        query_embeddings=[query_embedding],
+        n_results=min(top_k, collection.count()),
+        include=["documents", "metadatas", "distances"],
+    )
+
+    # Results are nested: one list per query. We sent ONE query → take index [0]
+    documents = results["documents"][0]
+    metadatas = results["metadatas"][0]
+    distances = results["distances"][0]
+
+    return [
+        {
+            "text": doc,
+            "source": meta["source"],
+            "page": meta["page"],
+            "score": round(1 - dist, 4),   # cosine distance → similarity
+        }
+        for doc, meta, dist in zip(documents, metadatas, distances)
+    ]

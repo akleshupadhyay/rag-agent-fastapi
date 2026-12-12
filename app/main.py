@@ -9,9 +9,21 @@ from app.rag.loader import load_document
 #from app.schemas import HealthResponse, UploadResponse
 from app.rag.chunker import chunk_documents
 
-from app.rag.embedder import embed_texts
-from app.rag.vector_store import add_chunks, delete_source, get_stats
-from app.schemas import HealthResponse, StatsResponse, UploadResponse
+from app.rag.embedder import embed_query, embed_texts
+from app.rag.vector_store import add_chunks, delete_source, get_stats, search
+from app.schemas import (
+    HealthResponse,
+    SearchRequest,
+    SearchResponse,
+    StatsResponse,
+    UploadResponse,
+    AskRequest,
+    AskResponse,
+    ChatRequest,
+    ChatResponse,
+)
+from app.rag.generator import generate_answer
+from app.rag.agent import run_agent,CHAT_SESSIONS
 
 
 app = FastAPI(
@@ -101,3 +113,42 @@ def delete_document(filename: str):
     if removed == 0:
         raise HTTPException(status_code=404, detail=f"No document named '{filename}' found")
     return {"deleted": filename, "chunks_removed": removed}
+
+@app.post("/search", response_model=SearchResponse)
+def search_documents(request: SearchRequest):
+    """Semantic search: find the chunks most similar in meaning to the query."""
+    query_vector = embed_query(request.query)
+    results = search(query_vector, top_k=request.top_k)
+    return SearchResponse(query=request.query, results=results)
+
+
+@app.post("/ask", response_model=AskResponse)
+def ask_question(request: AskRequest):
+    """Full RAG: retrieve relevant chunks, then let the LLM answer from them."""
+    # 1. Retrieve
+    query_vector = embed_query(request.question)
+    chunks = search(query_vector, top_k=request.top_k)
+
+    # 2. No documents at all? Don't waste an LLM call.
+    if not chunks:
+        return AskResponse(
+            question=request.question,
+            answer="No documents have been uploaded yet. Please upload a file first.",
+            sources=[],
+        )
+
+    # 3. Augment + Generate
+    answer = generate_answer(request.question, chunks)
+    return AskResponse(question=request.question, answer=answer, sources=chunks)
+
+
+@app.post("/chat", response_model=ChatResponse)
+def chat(request: ChatRequest):
+    """Agent chat: the LLM decides when to search documents, and remembers the conversation."""
+    result = run_agent(request.session_id, request.message)
+    return ChatResponse(session_id=request.session_id, **result)
+
+@app.get("/chat/{session_id}/history")
+def chat_history(session_id: str):
+    """Debug helper: show what the agent remembers for this session."""
+    return {"session_id": session_id, "messages": CHAT_SESSIONS.get(session_id, [])}

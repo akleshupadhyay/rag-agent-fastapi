@@ -19,5 +19,10 @@ class Settings:
     EMBEDDING_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
     CHROMA_DIR: str = "chroma_db"           # folder where the vector DB is saved
     COLLECTION_NAME: str = "documents"      # like a "table" name inside Chroma
+    TOP_K: int = 4      # how many chunks to retrieve per question
+    LLM_MODEL: str = "openai/gpt-oss-120b"
+    LLM_TEMPERATURE: float = 0.1     # low = factual and consistent
+    MAX_HISTORY_MESSAGES: int = 10   # memory: how many past messages to keep per session
+    MAX_AGENT_STEPS: int = 3         # safety: max tool-calling rounds per question
 # Create ONE settings object that the whole app imports
 settings = Settings()
