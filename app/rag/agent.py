@@ -7,6 +7,11 @@ from app.rag.embedder import embed_query
 from app.rag.generator import build_context, get_llm_client
 from app.rag.vector_store import get_stats, search
 
+import logging
+
+logger = logging.getLogger(__name__)
+
+
 AGENT_SYSTEM_PROMPT = """You are DocuMind, a friendly assistant for DocuMind Corp employees.
 
 You have tools to look up company documents (policies, handbook, product FAQ).
@@ -61,6 +66,7 @@ def tool_list_documents() -> str:
 def run_tool(name: str, arguments_json: str, sources_used: list[dict]) -> str:
     """Run the tool the LLM asked for. The LLM sends arguments as a JSON string."""
     args = json.loads(arguments_json or "{}")
+    logger.info("Tool call: %s(%s)", name, args)
     if name == "search_documents":
         return tool_search_documents(args.get("query", ""), sources_used)
     if name == "list_documents":

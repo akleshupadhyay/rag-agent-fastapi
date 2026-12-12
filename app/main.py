@@ -1,4 +1,7 @@
 # app/main.py
+import groq
+from fastapi import Request
+from fastapi.responses import JSONResponse
 import shutil
 from pathlib import Path
 
@@ -25,6 +28,12 @@ from app.schemas import (
 from app.rag.generator import generate_answer
 from app.rag.agent import run_agent,CHAT_SESSIONS
 
+import logging
+from pypdf.errors import PdfReadError
+from app.logging_config import setup_logging
+
+setup_logging()
+logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -35,7 +44,30 @@ app = FastAPI(
 # Make sure the upload folder exists when the app starts
 DATA_DIR = Path(settings.DATA_DIR)
 DATA_DIR.mkdir(exist_ok=True)
+@app.exception_handler(groq.AuthenticationError)
+async def groq_auth_error(request: Request, exc: groq.AuthenticationError):
+    logger.error("Groq rejected the API key (401). Check GROQ_API_KEY in .env")
+    return JSONResponse(status_code=502, content={"detail": "AI service authentication failed. The server's API key is invalid."})
 
+
+@app.exception_handler(groq.RateLimitError)
+async def groq_rate_limit(request: Request, exc: groq.RateLimitError):
+    logger.warning("Groq rate limit hit (429)")
+    return JSONResponse(status_code=429, content={"detail": "Too many requests to the AI service. Please wait a minute and try again."})
+
+
+@app.exception_handler(groq.APIConnectionError)
+async def groq_connection_error(request: Request, exc: groq.APIConnectionError):
+    logger.error("Could not connect to Groq: %s", exc)
+    return JSONResponse(status_code=503, content={"detail": "Could not reach the AI service. Check the internet connection."})
+
+
+@app.exception_handler(Exception)
+async def unexpected_error(request: Request, exc: Exception):
+    logger.exception("Unexpected error on %s %s", request.method, request.url.path)
+    return JSONResponse(status_code=500, content={"detail": "Something went wrong on our side. Please try again."})
+
+    
 @app.get("/")
 def root():
     """Welcome message."""
@@ -74,20 +106,27 @@ def upload_document(file: UploadFile = File(...)):
     with save_path.open("wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
 
-    # 3. Extract the text
-    pages = load_document(save_path)
+    # 3. Extract the text (with friendly errors for broken files)
+    try:
+        pages = load_document(save_path)
+    except UnicodeDecodeError:
+        raise HTTPException(status_code=400, detail="This text file is not UTF-8 encoded. Re-save it as UTF-8 and try again.")
+    except PdfReadError:
+        raise HTTPException(status_code=400, detail="Could not read this PDF. It may be corrupted or not a real PDF.")
     if not pages:
         raise HTTPException(
             status_code=422,
             detail="No text found in this file. It may be a scanned/image-only PDF.",
         )
+
     # 4. Split into chunks
     chunks = chunk_documents(pages, settings.CHUNK_SIZE, settings.CHUNK_OVERLAP)
     # 5. Embed all chunks, then store them (replacing any old version of this file)
     embeddings = embed_texts([c["text"] for c in chunks])
     delete_source(save_path.name)
     add_chunks(chunks, embeddings)
-    # 5. Return a summary
+    logger.info("Uploaded %s: %d page(s), %d chunk(s)", save_path.name, len(pages), len(chunks))
+    # 6. Return a summary
     return UploadResponse(
         filename=save_path.name,
         pages=len(pages),
@@ -138,6 +177,7 @@ def ask_question(request: AskRequest):
         )
 
     # 3. Augment + Generate
+    logger.info("Ask: %r → top score %.2f from %s", request.question, chunks[0]["score"], chunks[0]["source"])
     answer = generate_answer(request.question, chunks)
     return AskResponse(question=request.question, answer=answer, sources=chunks)
 

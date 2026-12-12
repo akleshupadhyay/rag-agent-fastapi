@@ -6,11 +6,15 @@ from sentence_transformers import SentenceTransformer
 
 from app.config import settings
 
+import logging
+
+logger = logging.getLogger(__name__)
 
 @lru_cache(maxsize=1)
 def get_model() -> SentenceTransformer:
     """Load the embedding model ONCE and reuse it (loading takes a few seconds)."""
-    print(f"Loading embedding model: {settings.EMBEDDING_MODEL} ...")
+    # print(f"Loading embedding model: {settings.EMBEDDING_MODEL} ...")
+    logger.info("Loading embedding model: %s", settings.EMBEDDING_MODEL)
     return SentenceTransformer(settings.EMBEDDING_MODEL)
 
 def embed_texts(texts: list[str]) -> list[list[float]]:
