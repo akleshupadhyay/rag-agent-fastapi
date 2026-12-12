@@ -1,0 +1,21 @@
+# ---- Project-specific ----
+# Uploaded user documents (can be private / large)
+data/
+
+# Local vector database files (generated, can be rebuilt)
+chroma_db/
+
+# Editor settings
+.vscode/
+
+# ---- Python generated files ----
+__pycache__/
+*.py[cod]
+
+# ---- Virtual environment & secrets (safety net) ----
+venv/
+.env
+
+chroma_db/
+
+.pytest_cache/
